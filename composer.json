@@ -1,0 +1,27 @@
+{
+    "name": "logtakes/logtakes-laravel",
+    "description": "Report Laravel exceptions to Logtakes with source locations and privacy-aware context.",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^8.3",
+        "laravel/framework": "^13.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Logtakes\\Laravel\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Logtakes\\Laravel\\LogtakesServiceProvider"
+            ]
+        }
+    },
+    "keywords": [
+        "laravel",
+        "logtakes",
+        "error-monitoring"
+    ]
+}
