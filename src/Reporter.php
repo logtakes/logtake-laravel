@@ -19,7 +19,7 @@ final class Reporter
         return str_starts_with($path, $prefix) ? substr($path, strlen($prefix)) : basename($path);
     }
 
-    public function capture(Throwable $error): void
+    public function capture(Throwable $error, ?string $requestId = null): void
     {
         $frames = [];
         foreach (array_slice($error->getTrace(), 0, 12) as $frame) {
@@ -35,18 +35,29 @@ final class Reporter
             'environment' => app()->environment(), 'release' => config('logtakes.release'),
             'route' => app()->runningInConsole() ? 'CLI' : (request()->route()?->uri() ?? 'HTTP'),
             'occurred_at' => now()->toISOString()];
+        if ($requestId === null && ! app()->runningInConsole()) {
+            $requestId = request()->header('X-Logtake-Request-Id');
+        }
+        if (is_string($requestId) && Str::isUuid($requestId)) {
+            $event['request_id'] = strtolower($requestId);
+        }
         if ($this->testing) {
             try { $this->receipt = self::send($event); }
             catch (Throwable $e) { $this->failure = $e instanceof RuntimeException && str_starts_with($e->getMessage(), 'Logtakes ') ? $e->getMessage() : 'Logtakes endpoint unreachable.'; }
-        } elseif ($connection = config('logtakes.queue')) {
-
-            dispatch((new DeliverException($event))->onConnection($connection));
-        } elseif (app()->runningInConsole()) {
-            self::send($event);
         } else {
-            app()->terminating(static function () use ($event) {
-                try { self::send($event); } catch (Throwable) {}
-            });
+            try {
+                if ($connection = config('logtakes.queue')) {
+                    dispatch((new DeliverException($event))->onConnection($connection));
+                } elseif (app()->runningInConsole()) {
+                    self::send($event);
+                } else {
+                    app()->terminating(static function () use ($event) {
+                        try { self::send($event); } catch (Throwable) {}
+                    });
+                }
+            } catch (Throwable) {
+                // Delivery and queue failures must not replace the application's exception.
+            }
         }
     }
 

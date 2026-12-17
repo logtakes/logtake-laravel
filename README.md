@@ -6,17 +6,10 @@ Requires PHP 8.3+ within the PHP 8 series and Laravel 13. The integration has be
 
 ## Install
 
-Once the first stable release is indexed on Packagist, run this command in your Laravel application:
+Run this command in your Laravel application to install from Packagist:
 
 ```bash
 composer require logtakes/logtakes-laravel
-```
-
-To try the SDK before publication, place the backend-api checkout next to your Laravel app and run these commands instead:
-
-```bash
-composer config repositories.logtakes '{"type":"path","url":"../backend-api/packages/laravel","options":{"versions":{"logtakes/logtakes-laravel":"0.1.0"}}}'
-composer require logtakes/logtakes-laravel:0.1.0
 ```
 
 ## Connect your project
@@ -53,6 +46,23 @@ php artisan vendor:publish --tag=logtakes-config
 ```
 
 HTTP reports are sent during application termination with a bounded timeout. To deliver through an existing asynchronous Laravel queue, set LOGTAKES_QUEUE_CONNECTION to its configured connection name and run a worker with the same DSN. LOGTAKES_RELEASE optionally identifies the deployed build.
+
+Use a genuine asynchronous connection such as Redis and run its worker. The `sync` connection delivers inline. Without a queue, the normal web fallback runs at termination and still occupies a PHP worker. Queue failures leave the original application exception in place.
+
+## Link a request to replay (v0.1.1+)
+
+Use the browser SDK's trackedFetch for the same project and forward the X-Logtake-Request-Id header unchanged. During HTTP exception reporting the SDK reads this UUID automatically. A matching recorded request is required for a replay link.
+
+For queued jobs, copy the UUID into the job payload when dispatching it. In the job failure callback, pass that value explicitly to the reporter.
+
+```php
+public function failed(\Throwable $error): void
+{
+    app(\Logtakes\Laravel\Reporter::class)->capture($error, $this->requestId);
+}
+```
+
+Report an exception once. Avoid a second automatic report of the same failure. Omit credentials and request bodies from the job context. Invalid UUIDs are ignored.
 
 ## License
 
