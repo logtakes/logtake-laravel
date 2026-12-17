@@ -19,17 +19,32 @@ final class Reporter
         return str_starts_with($path, $prefix) ? substr($path, strlen($prefix)) : basename($path);
     }
 
+    private function frameName(array $frame): string
+    {
+        // PHP can embed a source path in generated closure and anonymous class names.
+        $class = $frame['class'] ?? '';
+        $function = $frame['function'] ?? '';
+        if (str_contains($class, '@anonymous')) {
+            $class = 'AnonymousClass';
+        }
+        if (str_contains($function, '{closure')) {
+            $function = '{closure}';
+        }
+
+        return substr($class.($frame['type'] ?? '').$function, 0, 240);
+    }
+
     public function capture(Throwable $error, ?string $requestId = null): void
     {
         $frames = [];
         foreach (array_slice($error->getTrace(), 0, 12) as $frame) {
             if (isset($frame['file'], $frame['line'])) {
-                $frames[] = [substr(($frame['class'] ?? '').($frame['type'] ?? '').($frame['function'] ?? ''), 0, 240), $this->file($frame['file']).':'.$frame['line']];
+                $frames[] = [$this->frameName($frame), $this->file($frame['file']).':'.$frame['line']];
             }
         }
         $message = $error->getMessage();
         $public = in_array($message, config('logtakes.public_messages', []), true) || ($this->testing && $message === TestCommand::MESSAGE);
-        $event = ['event_id' => (string) Str::uuid(), 'class' => get_class($error),
+        $event = ['event_id' => (string) Str::uuid(), 'class' => str_contains($error::class, '@anonymous') ? 'AnonymousException' : $error::class,
             'message' => $public ? mb_substr($message, 0, 512) : '[redacted]',
             'file' => $this->file($error->getFile()), 'line' => $error->getLine(), 'frames' => $frames,
             'environment' => app()->environment(), 'release' => config('logtakes.release'),

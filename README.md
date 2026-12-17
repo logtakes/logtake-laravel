@@ -39,6 +39,8 @@ The command reports a controlled exception through Laravel. A successful run pri
 
 ## Privacy and delivery
 
+Starting with v0.1.2, the reporter removes embedded server paths from generated closure and anonymous class names before sending or queueing exceptions. Relative file locations, line numbers and request IDs remain available. Existing reports are unchanged.
+
 The SDK masks ordinary exception messages by default. To allow a fixed, non-sensitive message, publish the configuration and add the exact literal to the public_messages array:
 
 ```bash
