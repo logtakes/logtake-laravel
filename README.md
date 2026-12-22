@@ -2,7 +2,7 @@
 
 Report Laravel exceptions to your project's Issues dashboard. Each occurrence includes the exception class, message subject to privacy settings, application-relative source location, and stack frames.
 
-Requires PHP 8.3+ within the PHP 8 series and Laravel 13. The integration has been exercised with PHP 8.4 and Laravel 13.46.
+Supports Laravel 10–13. Use PHP 8.1+ for Laravel 10, PHP 8.2+ for Laravel 11–12, or PHP 8.3+ for Laravel 13, within the PHP 8 versions supported by your framework. Laravel 10 and 11 have reached upstream security end of life.
 
 ## Install
 
@@ -14,14 +14,20 @@ composer require logtakes/logtakes-laravel
 
 ## Connect your project
 
-1. In Logtakes, open the project's SDK setup and select **Laravel**. Under **Data Sources**, an organization owner can choose **Create server DSN**.
+1. In Logtakes, open the project's SDK setup and select **Laravel**. Under **Project connection**, an organization owner can choose **Create server DSN**.
 2. Set the DSN in the server's private environment. Use an HTTPS ingest endpoint reachable from your deployment.
 
    ```dotenv
    LOGTAKES_DSN=<your-server-dsn>
    ```
 
-3. In bootstrap/app.php, add the following line inside the existing withExceptions callback:
+3. Register one reporting hook based on your app structure. If you use `app/Exceptions/Handler.php` (Laravel 10 or an upgraded app), add this inside its existing `register()` method:
+
+   ```php
+   \Logtakes\Laravel\Integration::handlesHandler($this);
+   ```
+
+   If your app uses `withExceptions()` in `bootstrap/app.php` (new Laravel 11–13 apps), add this inside the existing callback:
 
    ```php
    \Logtakes\Laravel\Integration::handles($exceptions);
