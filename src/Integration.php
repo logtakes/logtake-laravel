@@ -21,13 +21,16 @@ final class Integration
 
     private static function reporter(): Closure
     {
-        return static function (Throwable $error): void {
-            if (!config('logtakes.dsn')) return;
+        return static function (Throwable $error): ?bool {
+            // Returning false stops Laravel here. Reporting a failed delivery would queue another delivery.
+            if ($error instanceof DeliveryFailure) return false;
+            if (!config('logtakes.dsn')) return null;
             try {
                 app(Reporter::class)->capture($error);
             } catch (Throwable) {
                 // Telemetry must never change the host application's exception handling.
             }
+            return null;
         };
     }
 }

@@ -5,13 +5,16 @@ namespace Logtakes\Laravel;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Symfony\Component\ErrorHandler\Error\FatalError;
 use Throwable;
+use WeakMap;
 
 final class Reporter
 {
     public bool $testing = false;
     public ?array $receipt = null;
     public ?string $failure = null;
+    private ?WeakMap $seen = null;
 
     private function file(string $path): string
     {
@@ -36,6 +39,10 @@ final class Reporter
 
     public function capture(Throwable $error, ?string $requestId = null): void
     {
+        // One report per exception object: Laravel reports a failed job itself, and failed() may report it again.
+        $this->seen ??= new WeakMap();
+        if (isset($this->seen[$error])) return;
+        $this->seen[$error] = true;
         $frames = [];
         foreach (array_slice($error->getTrace(), 0, 12) as $frame) {
             if (isset($frame['file'], $frame['line'])) {
@@ -43,7 +50,7 @@ final class Reporter
             }
         }
         $message = $error->getMessage();
-        $public = in_array($message, config('logtakes.public_messages', []), true) || ($this->testing && $message === TestCommand::MESSAGE);
+        $public = in_array($message, (array) config('logtakes.public_messages'), true) || ($this->testing && $message === TestCommand::MESSAGE);
         $event = ['event_id' => (string) Str::uuid(), 'class' => str_contains($error::class, '@anonymous') ? 'AnonymousException' : $error::class,
             'message' => $public ? mb_substr($message, 0, 512) : '[redacted]',
             'file' => $this->file($error->getFile()), 'line' => $error->getLine(), 'frames' => $frames,
@@ -63,7 +70,8 @@ final class Reporter
             try {
                 if ($connection = config('logtakes.queue')) {
                     dispatch((new DeliverException($event))->onConnection($connection));
-                } elseif (app()->runningInConsole()) {
+                } elseif (app()->runningInConsole() || $error instanceof FatalError) {
+                    // After a fatal error PHP is already shutting down, so terminating callbacks never run.
                     self::send($event);
                 } else {
                     app()->terminating(static function () use ($event) {
