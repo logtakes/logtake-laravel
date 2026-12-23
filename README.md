@@ -55,7 +55,7 @@ php artisan vendor:publish --tag=logtakes-config
 
 HTTP reports are sent during application termination with a bounded timeout. To deliver through an existing asynchronous Laravel queue, set LOGTAKES_QUEUE_CONNECTION to its configured connection name and run a worker with the same DSN. LOGTAKES_RELEASE optionally identifies the deployed build.
 
-Use a genuine asynchronous connection such as Redis and run its worker. The `sync` connection delivers inline. Without a queue, the normal web fallback runs at termination and still occupies a PHP worker. Queue failures leave the original application exception in place.
+Use a genuine asynchronous connection such as Redis and run its worker. The `sync` connection delivers inline. Without a queue, the normal web fallback runs at termination and still occupies a PHP worker. Queue failures leave the original application exception in place. A delivery job that fails is retried and then goes to your failed jobs; it is not reported to Logtakes again. PHP fatal errors (memory limit, time limit) are sent immediately, because Laravel does not run termination after them.
 
 ## Link a request to replay (v0.1.1+)
 
@@ -70,7 +70,7 @@ public function failed(\Throwable $error): void
 }
 ```
 
-Report an exception once. Avoid a second automatic report of the same failure. Omit credentials and request bodies from the job context. Invalid UUIDs are ignored.
+The SDK sends each exception object once per request or job, so this call and Laravel's own report of the same failure produce one event; the first report wins. Omit credentials and request bodies from the job context. Invalid UUIDs are ignored.
 
 ## License
 

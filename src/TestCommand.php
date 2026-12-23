@@ -20,7 +20,7 @@ final class TestCommand extends Command
             report($error);
         } finally { $reporter->testing = false; }
         if (!$reporter->receipt) { $this->error($reporter->failure ?? 'No receipt. Check the Logtake reporting hook and exception filters.'); return 1; }
-        $this->info($reporter->receipt['project'].' · '.$reporter->receipt['event_id']);
+        $this->info(($reporter->receipt['project'] ?? 'Logtakes').' · '.($reporter->receipt['event_id'] ?? ''));
         $this->line($error->getMessage().' · '.basename($error->getFile()).':'.$error->getLine());
         $this->line($reporter->receipt['issue_url']);
         return 0;
