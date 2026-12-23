@@ -23,5 +23,7 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           coverage: none
+      # Laravel 10 and 11 are past security end of life; Composer refuses to install them unless told to.
+      - run: composer config policy.advisories.block false
       - run: composer require --dev "orchestra/testbench:${{ matrix.testbench }}" --no-interaction --no-progress -W
       - run: vendor/bin/phpunit
